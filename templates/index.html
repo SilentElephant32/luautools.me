@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Luau/Lua Code Formatter</title>
+    
+    <!-- Prism.js for syntax highlighting -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-dark.min.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-lua.min.js"></script>
+    
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #1e1e1e;
+            color: #d4d4d4;
+        }
+        
+        h1 {
+            text-align: center;
+            color: #569cd6;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+        }
+        
+        .subtitle {
+            text-align: center;
+            color: #9cdcfe;
+            margin-bottom: 30px;
+            font-size: 1.1em;
+        }
+        
+        .container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 20px;
+            height: calc(100vh - 250px);
+            min-height: 500px;
+        }
+        
+        .panel {
+            background: #252526;
+            border: 1px solid #3c3c3c;
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        
+        .panel-header {
+            background: #2d2d30;
+            padding: 12px 15px;
+            border-bottom: 1px solid #3c3c3c;
+            font-weight: 600;
+            color: #cccccc;
+            font-size: 14px;
+        }
+        
+        .panel-content {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+        }
+        
+        .editor-wrapper {
+            display: flex;
+            width: 100%;
+            height: 100%;
+        }
+        
+        .line-numbers {
+            width: 45px;
+            background: #1e1e1e;
+            color: #858585;
+            text-align: right;
+            padding: 15px 5px 20px 0;
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            font-size: 14px;
+            line-height: 1.5; /* Explicit line height */
+            border-right: 1px solid #3c3c3c;
+            user-select: none;
+            overflow: hidden;
+            white-space: pre;
+            box-sizing: border-box;
+        }
+        
+        .code-area {
+            flex: 1;
+            position: relative;
+            height: 100%;
+            overflow: hidden;
+        }
+        
+        .code-container {
+            position: relative;
+            height: 100%;
+        }
+        
+        textarea {
+            width: 100%;
+            height: 100%;
+            border: none;
+            background: transparent;
+            color: transparent;
+            caret-color: #569cd6;
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            font-size: 14px;
+            line-height: 1.5; /* Explicit line height */
+            resize: none;
+            padding: 15px;
+            padding-bottom: 20px; /* Reduced padding */
+            box-sizing: border-box;
+            outline: none;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 2;
+            white-space: pre;
+            overflow: auto;
+        }
+        
+        .syntax-highlight {
+            /* ... existing styles ... */
+        }
+        
+        /* Ensure pre matches textarea exactly */
+        pre {
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace !important;
+            font-size: 14px !important;
+            line-height: 1.5 !important;
+        }
+        
+        #inputCode {
+            background-color: transparent;
+        }
+        
+        #outputCode {
+            background-color: transparent;
+            color: #d4d4d4;
+        }
+        
+        .syntax-highlight {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            padding: 15px;
+            box-sizing: border-box;
+            pointer-events: none;
+            z-index: 1;
+            overflow: auto;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            background-color: rgba(30, 30, 30, 0.95);
+        }
+        
+        .syntax-highlight pre {
+            margin: 0;
+            padding: 0;
+            background: transparent !important;
+            border: none;
+            font-size: 14px;
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+        }
+        
+        .syntax-highlight code {
+            background: transparent !important;
+            padding: 0 !important;
+        }
+        
+        .controls {
+            text-align: center;
+            margin: 20px 0;
+        }
+        
+        .button-group {
+            display: inline-flex;
+            gap: 15px;
+            align-items: center;
+        }
+        
+        button {
+            background: linear-gradient(135deg, #007acc, #005a9e);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 500;
+            transition: all 0.2s ease;
+            box-shadow: 0 2px 4px rgba(0, 122, 204, 0.3);
+        }
+        
+        button:hover {
+            background: linear-gradient(135deg, #005a9e, #004578);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 8px rgba(0, 122, 204, 0.4);
+        }
+        
+        button:disabled {
+            background: #404040;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+        
+        .clear-btn {
+            background: linear-gradient(135deg, #6c757d, #545862);
+        }
+        
+        .clear-btn:hover {
+            background: linear-gradient(135deg, #545862, #454a52);
+        }
+        
+        .message {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        
+        .error {
+            background: linear-gradient(135deg, #dc3545, #b02a37);
+            border: 1px solid #dc3545;
+            border-radius: 6px;
+            padding: 15px;
+            margin: 10px 0;
+            color: white;
+            white-space: pre-wrap;
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            font-size: 13px;
+            box-shadow: 0 2px 4px rgba(220, 53, 69, 0.3);
+        }
+        
+        .success {
+            background: linear-gradient(135deg, #28a745, #1e7e34);
+            border: 1px solid #28a745;
+            border-radius: 6px;
+            padding: 15px;
+            margin: 10px 0;
+            color: white;
+            font-weight: 500;
+            box-shadow: 0 2px 4px rgba(40, 167, 69, 0.3);
+        }
+        
+        .loading {
+            text-align: center;
+            color: #9cdcfe;
+            font-style: italic;
+            font-size: 16px;
+        }
+        
+        .loading::after {
+            content: '';
+            animation: dots 1.5s infinite;
+        }
+        
+        @keyframes dots {
+            0%, 20% { content: '.'; }
+            40% { content: '..'; }
+            60%, 100% { content: '...'; }
+        }
+        
+        .stats {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            margin: 15px 0;
+            font-size: 14px;
+            color: #9cdcfe;
+        }
+        
+        .stat-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        
+        .keyboard-hint {
+            text-align: center;
+            color: #6c757d;
+            font-size: 12px;
+            margin-top: 10px;
+        }
+        
+        @media (max-width: 768px) {
+            .container {
+                grid-template-columns: 1fr;
+                height: auto;
+            }
+            
+            .panel {
+                height: 300px;
+            }
+            
+            .button-group {
+                flex-direction: column;
+            }
+            
+            .stats {
+                flex-direction: column;
+                gap: 10px;
+            }
+        }
+        
+        /* Custom scrollbar */
+        textarea::-webkit-scrollbar,
+        .syntax-highlight::-webkit-scrollbar {
+            width: 12px;
+        }
+        
+        textarea::-webkit-scrollbar-track,
+        .syntax-highlight::-webkit-scrollbar-track {
+            background: #1e1e1e;
+        }
+        
+        textarea::-webkit-scrollbar-thumb,
+        .syntax-highlight::-webkit-scrollbar-thumb {
+            background: #424242;
+            border-radius: 6px;
+        }
+        
+        textarea::-webkit-scrollbar-thumb:hover,
+        .syntax-highlight::-webkit-scrollbar-thumb:hover {
+            background: #4f4f4f;
+        }
+    </style>
+</head>
+<body>
+    <h1>Luau/Lua Code Formatter</h1>
+    <p class="subtitle">
+        Format your Luau or Lua code with StyLua - Professional code formatting with syntax highlighting
+    </p>
+    
+    <div style="text-align: center; margin-bottom: 20px;">
+        <a href="/runner" style="background: linear-gradient(135deg, #00d4ff, #0099cc); color: white; text-decoration: none; padding: 10px 20px; border-radius: 5px; margin: 0 10px; transition: all 0.3s ease;">
+            Code Runner
+        </a>
+        <a href="/" style="background: linear-gradient(135deg, #6c757d, #545862); color: white; text-decoration: none; padding: 10px 20px; border-radius: 5px; margin: 0 10px; transition: all 0.3s ease;">
+            Formatter
+        </a>
+    </div>
+    
+    <div class="stats">
+        <div class="stat-item">
+            <span>Input Lines:</span>
+            <span id="inputLines">0</span>
+        </div>
+        <div class="stat-item">
+            <span>Output Lines:</span>
+            <span id="outputLines">0</span>
+        </div>
+        <div class="stat-item">
+            <span>Last Format:</span>
+            <span id="lastFormatTime">Never</span>
+        </div>
+    </div>
+    
+    <div class="container">
+        <div class="panel">
+            <div class="panel-header">
+                Input Code
+            </div>
+            <div class="panel-content">
+                <div class="editor-wrapper">
+                    <div id="inputLineNumbers" class="line-numbers">1</div>
+                    <div class="code-area">
+                        <pre id="inputPre" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; margin: 0; padding: 15px; padding-bottom: 20px; box-sizing: border-box; background: #1e1e1e; border: none; font-family: 'Consolas', 'Monaco', 'Courier New', monospace; font-size: 14px; line-height: 1.5; overflow: hidden; white-space: pre; pointer-events: none; z-index: 1;"><code id="inputHighlight" class="language-lua" style="background: transparent; padding: 0; color: #d4d4d4;"></code></pre>
+                        <textarea 
+                            id="inputCode" 
+                            placeholder="-- Paste your Luau/Lua code here&#10;-- Press Ctrl+Enter to format&#10;&#10;local function example()&#10;    print('Hello, world!')&#10;end"
+                            spellcheck="false"
+                            style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: none; background: transparent; color: transparent; caret-color: #569cd6; font-family: 'Consolas', 'Monaco', 'Courier New', monospace; font-size: 14px; line-height: 1.5; resize: none; padding: 15px; padding-bottom: 20px; box-sizing: border-box; outline: none; z-index: 2; white-space: pre; overflow: auto;"
+                        ></textarea>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="panel">
+            <div class="panel-header">
+                Formatted Output
+            </div>
+            <div class="panel-content">
+                <div class="editor-wrapper">
+                    <div id="outputLineNumbers" class="line-numbers">1</div>
+                    <div class="code-area">
+                        <pre id="outputPre" style="width: 100%; height: 100%; margin: 0; padding: 15px; padding-bottom: 20px; box-sizing: border-box; background: #252526; border: none; font-family: 'Consolas', 'Monaco', 'Courier New', monospace; font-size: 14px; line-height: 1.5; overflow: auto; white-space: pre;"><code id="outputCode" class="language-lua" style="background: transparent; padding: 0; color: #d4d4d4;">Formatted code will appear here with syntax highlighting...</code></pre>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="controls">
+        <div class="button-group">
+            <button id="formatBtn" onclick="formatCode()">Format Code</button>
+            <button id="copyBtn" onclick="copyOutput()" style="background: linear-gradient(135deg, #28a745, #1e7e34);">Copy Output</button>
+            <button class="clear-btn" onclick="clearCode()">Clear</button>
+            <button class="clear-btn" onclick="loadExample()">Load Example</button>
+        </div>
+    </div>
+    
+    <div class="keyboard-hint">
+        Tip: Press <kbd>Ctrl+Enter</kbd> to format code
+    </div>
+    
+    <div id="message" class="message"></div>
+    
+    <script>
+        let lastInputValue = '';
+        let formatStartTime = 0;
+        
+        // Update line numbers
+        function updateLineNumbers(sourceId, targetId) {
+            const source = document.getElementById(sourceId);
+            const target = document.getElementById(targetId);
+            if (!source || !target) return;
+            
+            const text = source.value || source.textContent;
+            const lines = text.split('\n').length;
+            
+            // Only update if line count changed to avoid DOM thrashing
+            if (target.getAttribute('data-lines') != lines) {
+                target.innerHTML = Array(lines).fill(0).map((_, i) => i + 1).join('\n');
+                target.setAttribute('data-lines', lines);
+            }
+        }
+        
+        // Update line counts and input syntax highlighting
+        function updateStats() {
+            const inputCode = document.getElementById('inputCode').value;
+            const outputCodeElement = document.getElementById('outputCode');
+            const outputCode = outputCodeElement ? outputCodeElement.textContent : '';
+            
+            const inputLines = inputCode ? inputCode.split('\n').length : 0;
+            const outputLines = outputCode ? outputCode.split('\n').length : 0;
+            
+            document.getElementById('inputLines').textContent = inputLines;
+            document.getElementById('outputLines').textContent = outputLines;
+            
+            // Update input syntax highlighting
+            const inputHighlight = document.getElementById('inputHighlight');
+            if (inputHighlight) {
+                inputHighlight.textContent = inputCode;
+                if (typeof Prism !== 'undefined') {
+                    Prism.highlightElement(inputHighlight);
+                }
+            }
+            
+            updateLineNumbers('inputCode', 'inputLineNumbers');
+            updateLineNumbers('outputCode', 'outputLineNumbers');
+        }
+        
+        // Sync scrolling between textarea, highlight, and line numbers
+        function syncScroll(source, targetId, lineNumbersId) {
+            const target = document.getElementById(targetId);
+            const lineNumbers = document.getElementById(lineNumbersId);
+            
+            if (target) {
+                target.scrollTop = source.scrollTop;
+                target.scrollLeft = source.scrollLeft;
+            }
+            
+            if (lineNumbers) {
+                lineNumbers.scrollTop = source.scrollTop;
+            }
+        }
+
+        // Copy formatted code to clipboard
+        function copyOutput() {
+            const outputCode = document.getElementById('outputCode').textContent;
+            if (!outputCode || outputCode === 'Formatted code will appear here with syntax highlighting...') {
+                showMessage('Nothing to copy!', 'error');
+                return;
+            }
+            
+            navigator.clipboard.writeText(outputCode).then(() => {
+                showMessage('Code copied to clipboard!', 'success');
+            }).catch(err => {
+                showMessage('Failed to copy: ' + err, 'error');
+            });
+        }
+        
+        // Base64 encode the code for safe transmission
+        function encodeCode(code) {
+            // Simple base64 encoding for UTF-8 text
+            return btoa(code);
+        }
+        
+        // Base64 decode the code
+        function decodeCode(encodedCode) {
+            // Simple base64 decoding
+            return atob(encodedCode);
+        }
+        
+        async function formatCode() {
+            const inputCode = document.getElementById('inputCode').value;
+            const outputCodeElement = document.getElementById('outputCode');
+            const formatBtn = document.getElementById('formatBtn');
+            const messageDiv = document.getElementById('message');
+            
+            if (!inputCode.trim()) {
+                showMessage('Please enter some code to format.', 'error');
+                return;
+            }
+            
+            // Show loading state
+            formatBtn.disabled = true;
+            formatBtn.innerHTML = '⏳ Formatting...';
+            outputCodeElement.textContent = '';
+            messageDiv.innerHTML = '<div class="loading">Analyzing and formatting code</div>';
+            
+            formatStartTime = Date.now();
+            
+            try {
+                const response = await fetch('/format', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ 
+                        code: encodeCode(inputCode) // Encode for safe transmission
+                    })
+                });
+                
+                const result = await response.json();
+                const formatTime = Date.now() - formatStartTime;
+                
+                if (result.success) {
+                    const formattedCode = decodeCode(result.formatted_code);
+                    outputCodeElement.textContent = formattedCode;
+                    Prism.highlightElement(outputCodeElement);
+                    
+                    const now = new Date();
+                    document.getElementById('lastFormatTime').textContent = 
+                        now.getHours().toString().padStart(2, '0') + ':' + 
+                        now.getMinutes().toString().padStart(2, '0') + ':' + 
+                        now.getSeconds().toString().padStart(2, '0');
+                    
+                    showMessage(`Code formatted successfully in ${formatTime}ms!`, 'success');
+                } else {
+                    outputCodeElement.textContent = '';
+                    showMessage('Formatting error:\n\n' + result.error, 'error');
+                }
+            } catch (error) {
+                outputCodeElement.textContent = '';
+                showMessage('Network error: ' + error.message, 'error');
+            } finally {
+                // Reset button state
+                formatBtn.disabled = false;
+                formatBtn.innerHTML = 'Format Code';
+                updateStats();
+            }
+        }
+        
+        function clearCode() {
+            const inputCode = document.getElementById('inputCode');
+            const outputCodeElement = document.getElementById('outputCode');
+            const inputHighlight = document.getElementById('inputHighlight');
+            
+            inputCode.value = '';
+            outputCodeElement.textContent = 'Formatted code will appear here with syntax highlighting...';
+            inputHighlight.textContent = '';
+            
+            document.getElementById('message').innerHTML = '';
+            updateStats();
+        }
+        
+        function loadExample() {
+            const exampleCode = `-- Example Luau code demonstrating various features
+local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
+
+-- Type annotations for better code clarity
+type PlayerData = {
+    name: string,
+    level: number,
+    inventory: {string}
+}
+
+local function processPlayerData(player:Player):PlayerData?
+local data={
+name=player.Name,
+level=math.random(1,100),
+inventory={"sword","shield","potion"}
+}
+
+-- Conditional logic with proper formatting
+if data.level>50 then
+print("Experienced player:",data.name)
+else
+print("New player:",data.name)
+end
+
+return data
+end
+
+-- Array processing with type safety
+local players:{Player}=Players:GetPlayers()
+for i,player in ipairs(players)do
+local data=processPlayerData(player)
+if data then
+print(HttpService:JSONEncode(data))
+end
+end
+
+-- Complex table structure
+local gameConfig={
+settings={
+difficulty="normal",
+maxPlayers=20,
+allowPvP=true
+},
+weapons={
+{name="Sword",damage=25,rarity="common"},
+{name="Magic Staff",damage=40,rarity="rare"},
+{name="Dragon Blade",damage=100,rarity="legendary"}
+}
+}
+
+return gameConfig`;
+            
+            document.getElementById('inputCode').value = exampleCode;
+            updateStats();
+        }
+        
+        function showMessage(message, type) {
+            const messageDiv = document.getElementById('message');
+            messageDiv.innerHTML = `<div class="${type}">${message}</div>`;
+            
+            // Clear success messages after 5 seconds
+            if (type === 'success') {
+                setTimeout(() => {
+                    messageDiv.innerHTML = '';
+                }, 5000);
+            }
+        }
+        
+        // Event listeners for real-time stats and highlighting
+        document.getElementById('inputCode').addEventListener('input', function() {
+            updateStats();
+        });
+        
+        // Sync scrolling between input and highlight
+        document.getElementById('inputCode').addEventListener('scroll', function() {
+            syncScroll(this, 'inputPre', 'inputLineNumbers');
+        });
+        
+        // Sync scrolling for output
+        document.getElementById('outputPre').addEventListener('scroll', function() {
+            const lineNumbers = document.getElementById('outputLineNumbers');
+            if (lineNumbers) {
+                lineNumbers.scrollTop = this.scrollTop;
+            }
+        });
+        
+        // Keyboard shortcuts
+        document.getElementById('inputCode').addEventListener('keydown', function(e) {
+            if (e.ctrlKey && e.key === 'Enter') {
+                e.preventDefault();
+                formatCode();
+            }
+        });
+        
+        // Tab handling for better code editing
+        document.getElementById('inputCode').addEventListener('keydown', function(e) {
+            if (e.key === 'Tab') {
+                e.preventDefault();
+                const start = this.selectionStart;
+                const end = this.selectionEnd;
+                const value = this.value;
+                
+                // Insert 4 spaces for tab
+                this.value = value.substring(0, start) + '    ' + value.substring(end);
+                this.selectionStart = this.selectionEnd = start + 4;
+                
+                // Update highlighting
+                updateSyntaxHighlight('inputHighlight', this.value);
+            }
+        });
+        
+        // Initialize on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            loadExample();
+            updateStats();
+            
+            // Initialize Prism.js
+            if (typeof Prism !== 'undefined') {
+                Prism.manual = true;
+            }
+        });
+    </script>
+</body>
+</html>

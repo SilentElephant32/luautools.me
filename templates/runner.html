@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Luau Code Runner</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-dark.min.css" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1e1e1e, #2d2d30);
+            color: #ffffff;
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+        }
+        
+        .header {
+            text-align: center;
+            padding: 30px 20px;
+            background: linear-gradient(135deg, #252526, #2d2d30);
+            border-bottom: 1px solid #3c3c3c;
+        }
+        
+        .header h1 {
+            font-size: 32px;
+            font-weight: 700;
+            margin-bottom: 10px;
+            background: linear-gradient(135deg, #9cdcfe, #569cd6);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .header p {
+            color: #9cdcfe;
+            margin: 0;
+            font-size: 16px;
+        }
+        
+        .container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin: 20px;
+            height: calc(100vh - 250px);
+            min-height: 500px;
+        }
+        
+        .input-section {
+            background: #252526;
+            border: 1px solid #3c3c3c;
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        
+        .output-section {
+            background: #252526;
+            border: 1px solid #3c3c3c;
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        
+        .section-header {
+            background: #2d2d30;
+            border-bottom: 1px solid #3c3c3c;
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .section-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: #cccccc;
+            margin: 0;
+        }
+        
+        .run-button {
+            background: linear-gradient(135deg, #007acc, #005a9e);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            padding: 10px 16px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s ease;
+            box-shadow: 0 2px 4px rgba(0, 122, 204, 0.3);
+        }
+        
+        .run-button:hover {
+            background: linear-gradient(135deg, #005a9e, #004578);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 8px rgba(0, 122, 204, 0.4);
+        }
+        
+        .run-button:disabled {
+            background: #404040;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+        
+        .header-button {
+            background: linear-gradient(135deg, #6c757d, #545862);
+            color: white;
+            border: none;
+            border-radius: 4px;
+            padding: 8px 12px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 500;
+            transition: all 0.2s ease;
+        }
+        
+        .header-button:hover {
+            background: linear-gradient(135deg, #545862, #454a52);
+            transform: translateY(-1px);
+        }
+        
+        .run-button .icon {
+            font-size: 18px;
+        }
+        
+        .code-container {
+            position: relative;
+            flex: 1;
+            background: #1e1e1e;
+            overflow: hidden;
+        }
+        
+        .editor-wrapper {
+            display: flex;
+            width: 100%;
+            height: 100%;
+        }
+        
+        .line-numbers {
+            width: 45px;
+            background: #1e1e1e;
+            color: #858585;
+            text-align: right;
+            padding: 20px 5px 20px 0;
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            font-size: 14px;
+            line-height: 1.5;
+            border-right: 1px solid #3c3c3c;
+            user-select: none;
+            overflow: hidden;
+            white-space: pre;
+            box-sizing: border-box;
+        }
+        
+        .code-area {
+            flex: 1;
+            position: relative;
+            height: 100%;
+            overflow: hidden;
+        }
+        
+        .code-input {
+            width: 100%;
+            height: 100%;
+            background: transparent;
+            color: transparent;
+            caret-color: #ffffff;
+            border: none;
+            outline: none;
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            font-size: 14px;
+            line-height: 1.5;
+            padding: 20px;
+            padding-bottom: 20px; /* Reduced padding */
+            resize: none;
+            z-index: 2;
+            position: relative;
+            white-space: pre; /* Changed from pre-wrap to pre for line number sync */
+            overflow: auto;
+        }
+        
+        .code-input::selection {
+            background: rgba(0, 212, 255, 0.3);
+        }
+        
+        .code-input::-moz-selection {
+            background: rgba(0, 212, 255, 0.3);
+        }
+        
+        .code-highlight {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1;
+        }
+        
+        .code-highlight pre {
+            margin: 0;
+            padding: 20px;
+            padding-bottom: 20px; /* Reduced padding */
+            background: transparent !important;
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            font-size: 14px;
+            line-height: 1.5;
+            overflow: hidden;
+            white-space: pre; /* Changed from pre-wrap to pre */
+            word-wrap: normal; /* Changed from break-word */
+        }
+        
+        .output-container {
+            flex: 1;
+            background: #1e1e1e;
+            padding: 20px;
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            font-size: 14px;
+            line-height: 1.5;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            color: #d4d4d4;
+        }
+        
+        .output-container.success {
+            border-color: #4ade80;
+        }
+        
+        .output-container.error {
+            border-color: #ef4444;
+        }
+        
+        .stats {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            padding: 15px;
+            background: linear-gradient(135deg, #2d2d30, #252526);
+            border-bottom: 1px solid #3c3c3c;
+        }
+        
+        .stat-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+            color: #9cdcfe;
+        }
+        
+        .stat-item span:last-child {
+            font-weight: 600;
+            color: #ffffff;
+        }
+        
+        .message {
+            max-width: 100%;
+            margin: 10px 0;
+        }
+        
+        .error {
+            background: linear-gradient(135deg, #dc3545, #b02a37);
+            border: 1px solid #dc3545;
+            border-radius: 6px;
+            padding: 15px;
+            color: white;
+            white-space: pre-wrap;
+        }
+        
+        .success {
+            background: linear-gradient(135deg, #198754, #146c43);
+            border: 1px solid #198754;
+            border-radius: 6px;
+            padding: 15px;
+            color: white;
+        }
+        
+        .loading {
+            background: linear-gradient(135deg, #0d6efd, #0b5ed7);
+            border: 1px solid #0d6efd;
+            border-radius: 6px;
+            padding: 15px;
+            color: white;
+        }
+        
+        /* Loading spinner */
+        .spinner {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            border-top-color: #ffffff;
+            animation: spin 1s ease-in-out infinite;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        /* Responsive design */
+        @media (max-width: 768px) {
+            .container {
+                grid-template-columns: 1fr;
+                grid-template-rows: 400px 400px;
+                margin: 10px;
+                height: auto;
+                gap: 15px;
+            }
+            
+            .section-header {
+                padding: 10px 15px;
+            }
+            
+            .run-button {
+                padding: 10px 16px;
+                font-size: 14px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>Luau Code Runner</h1>
+        <p>Execute Luau code with real-time syntax highlighting</p>
+        <div style="text-align: center; margin-top: 15px;">
+            <a href="/" style="background: linear-gradient(135deg, #6c757d, #545862); color: white; text-decoration: none; padding: 10px 20px; border-radius: 5px; margin: 0 10px; transition: all 0.3s ease;">
+                Formatter
+            </a>
+            <a href="/runner" style="background: linear-gradient(135deg, #00d4ff, #0099cc); color: white; text-decoration: none; padding: 10px 20px; border-radius: 5px; margin: 0 10px; transition: all 0.3s ease;">
+                Runner
+            </a>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="input-section">
+            <div class="section-header">
+                <h2 class="section-title">Code Input</h2>
+                <div style="display: flex; gap: 10px; align-items: center;">
+                    <button id="runButton" class="run-button" onclick="runCode()">
+                        Run Code
+                    </button>
+                    <button id="stopButton" class="run-button" onclick="stopExecution()" style="background: linear-gradient(135deg, #dc3545, #b02a37); display: none;">
+                        Stop
+                    </button>
+                </div>
+            </div>
+            <div class="code-container">
+                <div class="editor-wrapper">
+                    <div id="inputLineNumbers" class="line-numbers">1</div>
+                    <div class="code-area">
+                        <div id="codeHighlight" class="code-highlight">
+                            <pre id="inputPre" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; margin: 0; padding: 20px; padding-bottom: 20px; box-sizing: border-box; background: #1e1e1e; border: none; font-family: 'Consolas', 'Monaco', 'Courier New', monospace; font-size: 14px; line-height: 1.5; overflow: hidden; white-space: pre; pointer-events: none; z-index: 1;"><code class="language-lua"></code></pre>
+                        </div>
+                        <textarea id="codeInput" class="code-input" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: none; background: transparent; color: transparent; caret-color: #ffffff; font-family: 'Consolas', 'Monaco', 'Courier New', monospace; font-size: 14px; line-height: 1.5; resize: none; padding: 20px; padding-bottom: 20px; box-sizing: border-box; outline: none; z-index: 2; white-space: pre; overflow: auto;" placeholder="-- Write your Luau code here...
+local function greet(name: string)
+    print('Hello, ' .. name .. '!')
+end
+
+greet('World')"></textarea>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="output-section">
+            <div class="section-header">
+                <h2 class="section-title">Output</h2>
+                <div style="display: flex; gap: 10px;">
+                    <button onclick="copyOutput()" style="background: linear-gradient(135deg, #28a745, #1e7e34); color: white; border: none; border-radius: 5px; padding: 8px 16px; cursor: pointer; font-size: 13px; font-weight: 500;">Copy</button>
+                    <button onclick="clearOutput()" style="background: #6c757d; color: white; border: none; border-radius: 5px; padding: 8px 16px; cursor: pointer; font-size: 13px; font-weight: 500;">Clear</button>
+                </div>
+            </div>
+            <div class="editor-wrapper">
+                <div id="outputLineNumbers" class="line-numbers">1</div>
+                <div class="code-area">
+                    <div id="outputContainer" class="output-container" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; padding: 20px; padding-bottom: 20px; box-sizing: border-box; overflow: auto;">Ready to execute Luau code...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="stats">
+        <div class="stat-item">
+            <span>Status:</span>
+            <span id="statusText">Ready</span>
+        </div>
+        <div class="stat-item">
+            <span>Execution Time:</span>
+            <span id="executionTime">-</span>
+        </div>
+    </div>
+
+    <div id="message" class="message"></div>
+
+    <!-- Prism.js for syntax highlighting -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-lua.min.js"></script>
+
+    <script>
+        let isRunning = false;
+        let executionController = null;
+        let executionTimeout = null;
+
+        // Update line numbers
+        function updateLineNumbers(sourceId, targetId) {
+            const source = document.getElementById(sourceId);
+            const target = document.getElementById(targetId);
+            if (!source || !target) return;
+            
+            const text = source.value || source.textContent;
+            const lines = text.split('\n').length;
+            
+            // Only update if line count changed to avoid DOM thrashing
+            if (target.getAttribute('data-lines') != lines) {
+                target.innerHTML = Array(lines).fill(0).map((_, i) => i + 1).join('\n');
+                target.setAttribute('data-lines', lines);
+            }
+        }
+
+        // Update syntax highlighting
+        function updateHighlighting() {
+            const code = document.getElementById('codeInput').value;
+            const highlightElement = document.getElementById('codeHighlight');
+            
+            // Update the highlighted code
+            // Use textContent on the code element inside pre
+            const codeElement = highlightElement.querySelector('code');
+            if (codeElement) {
+                codeElement.textContent = code;
+                Prism.highlightElement(codeElement);
+            }
+            
+            updateLineNumbers('codeInput', 'inputLineNumbers');
+        }
+
+        // Sync scrolling between input and highlight
+        function syncScroll() {
+            const input = document.getElementById('codeInput');
+            const highlightPre = document.getElementById('inputPre');
+            const lineNumbers = document.getElementById('inputLineNumbers');
+            
+            if (highlightPre) {
+                highlightPre.scrollTop = input.scrollTop;
+                highlightPre.scrollLeft = input.scrollLeft;
+            }
+            
+            if (lineNumbers) {
+                lineNumbers.scrollTop = input.scrollTop;
+            }
+        }
+
+        // Copy output to clipboard
+        function copyOutput() {
+            const outputContainer = document.getElementById('outputContainer');
+            const outputText = outputContainer.textContent;
+            
+            if (!outputText || outputText === 'Ready to execute Luau code...' || outputText === 'Executing code...') {
+                showMessage('Nothing to copy!', 'error');
+                return;
+            }
+            
+            navigator.clipboard.writeText(outputText).then(() => {
+                showMessage('Output copied to clipboard!', 'success');
+            }).catch(err => {
+                showMessage('Failed to copy: ' + err, 'error');
+            });
+        }
+
+        // Base64 encode the code for safe transmission
+        function encodeCode(code) {
+            return btoa(code);
+        }
+
+        // Base64 decode the code
+        function decodeCode(encodedCode) {
+            return atob(encodedCode);
+        }
+
+        // Show message to user
+        function showMessage(message, type) {
+            const messageDiv = document.getElementById('message');
+            messageDiv.innerHTML = `<div class="${type}">${message}</div>`;
+            
+            // Clear messages after 5 seconds (except errors)
+            if (type !== 'error') {
+                setTimeout(() => {
+                    messageDiv.innerHTML = '';
+                }, 5000);
+            }
+        }
+
+        // Update status
+        function updateStatus(text) {
+            document.getElementById('statusText').textContent = text;
+        }
+
+        // Clear output
+        function clearOutput() {
+            const outputContainer = document.getElementById('outputContainer');
+            outputContainer.textContent = 'Ready to execute Luau code...';
+            outputContainer.className = 'output-container';
+            document.getElementById('executionTime').textContent = '-';
+            updateStatus('Ready');
+            updateLineNumbers('outputContainer', 'outputLineNumbers');
+        }
+
+        // Stop code execution
+        function stopExecution() {
+            if (executionController) {
+                executionController.abort();
+                executionController = null;
+            }
+            if (executionTimeout) {
+                clearTimeout(executionTimeout);
+                executionTimeout = null;
+            }
+            resetRunningState();
+            showMessage('Execution stopped by user', 'error');
+            updateStatus('Stopped');
+        }
+
+        // Reset UI to non-running state
+        function resetRunningState() {
+            isRunning = false;
+            document.getElementById('runButton').disabled = false;
+            document.getElementById('runButton').innerHTML = 'Run Code';
+            document.getElementById('runButton').style.display = 'flex';
+            document.getElementById('stopButton').style.display = 'none';
+        }
+
+        // Run Luau code
+        async function runCode() {
+            if (isRunning) return;
+
+            const codeInput = document.getElementById('codeInput');
+            const outputContainer = document.getElementById('outputContainer');
+            const runButton = document.getElementById('runButton');
+            const stopButton = document.getElementById('stopButton');
+
+            const code = codeInput.value.trim();
+            if (!code) {
+                showMessage('Please enter some code to run', 'error');
+                return;
+            }
+
+            // Update UI for running state
+            isRunning = true;
+            runButton.disabled = true;
+            runButton.innerHTML = '<span class="spinner"></span> Running...';
+            runButton.style.display = 'none';
+            stopButton.style.display = 'flex';
+            outputContainer.textContent = 'Executing code...\n';
+            outputContainer.className = 'output-container';
+            updateStatus('Running...');
+            document.getElementById('executionTime').textContent = '';
+            updateLineNumbers('outputContainer', 'outputLineNumbers');
+
+            const startTime = Date.now();
+            executionController = new AbortController();
+
+            // Set a 8-second timeout (shorter than server timeout)
+            executionTimeout = setTimeout(() => {
+                stopExecution();
+                outputContainer.textContent = 'Execution timeout - Code took too long to execute (8s limit)';
+                outputContainer.className = 'output-container error';
+                updateStatus('Timeout');
+                updateLineNumbers('outputContainer', 'outputLineNumbers');
+            }, 8000);
+
+            try {
+                const encodedCode = encodeCode(code);
+                
+                const response = await fetch('/run', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        code: encodedCode
+                    }),
+                    signal: executionController.signal
+                });
+
+                const result = await response.json();
+                const endTime = Date.now();
+                const executionTime = endTime - startTime;
+
+                if (executionTimeout) {
+                    clearTimeout(executionTimeout);
+                    executionTimeout = null;
+                }
+
+                if (result.success) {
+                    const output = result.output ? decodeCode(result.output) : 'Program executed successfully (no output)';
+                    outputContainer.textContent = output;
+                    outputContainer.className = 'output-container success';
+                    showMessage('Code executed successfully!', 'success');
+                    updateStatus('Completed');
+                } else {
+                    outputContainer.textContent = result.error || 'Unknown execution error';
+                    outputContainer.className = 'output-container error';
+                    showMessage('Execution failed', 'error');
+                    updateStatus('Error');
+                }
+
+                document.getElementById('executionTime').textContent = `${executionTime}ms`;
+                updateLineNumbers('outputContainer', 'outputLineNumbers');
+
+            } catch (error) {
+                if (error.name === 'AbortError') {
+                    // Request was aborted, don't show error
+                    return;
+                }
+                outputContainer.textContent = `Network error: ${error.message}`;
+                outputContainer.className = 'output-container error';
+                showMessage('Failed to connect to server', 'error');
+                updateStatus('Network Error');
+                console.error('Error:', error);
+                updateLineNumbers('outputContainer', 'outputLineNumbers');
+            } finally {
+                // Reset UI
+                resetRunningState();
+                if (executionTimeout) {
+                    clearTimeout(executionTimeout);
+                    executionTimeout = null;
+                }
+                executionController = null;
+            }
+        }
+
+        // Event listeners
+        document.getElementById('codeInput').addEventListener('input', updateHighlighting);
+        document.getElementById('codeInput').addEventListener('scroll', syncScroll);
+        
+        // Sync scrolling for output
+        document.getElementById('outputContainer').addEventListener('scroll', function() {
+            const lineNumbers = document.getElementById('outputLineNumbers');
+            if (lineNumbers) {
+                lineNumbers.scrollTop = this.scrollTop;
+            }
+        });
+
+        // Keyboard shortcuts
+        document.addEventListener('keydown', function(e) {
+            // Ctrl+Enter or Cmd+Enter to run
+            if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                e.preventDefault();
+                runCode();
+            }
+        });
+
+        // Initialize highlighting on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            updateHighlighting();
+            updateStatus('Ready');
+        });
+    </script>
+</body>
+</html>
